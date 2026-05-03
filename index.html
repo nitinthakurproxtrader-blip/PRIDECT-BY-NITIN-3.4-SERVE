@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Wingo 30s AI</title>
+
+<style>
+body {
+    margin:0;
+    background:#000;
+    font-family:Arial;
+    color:#fff;
+}
+
+/* TOP BAR */
+.topbar {
+    border:2px solid #00ffd5;
+    color:#00ffd5;
+    text-align:center;
+    padding:12px;
+    margin:10px;
+    border-radius:10px;
+    font-weight:bold;
+    box-shadow:0 0 12px #00ffd5;
+}
+
+/* PERIOD */
+.period {
+    text-align:center;
+    margin-top:10px;
+    font-size:18px;
+    letter-spacing:1px;
+}
+
+/* RESULT TEXT */
+.result {
+    text-align:center;
+    font-size:80px;
+    margin-top:10px;
+    font-weight:bold;
+}
+
+.big {
+    color:#00eaff;
+    text-shadow:0 0 25px #00eaff;
+}
+
+.small {
+    color:#ff0055;
+    text-shadow:0 0 25px #ff0055;
+}
+
+/* CIRCLE */
+.circle {
+    width:90px;
+    height:90px;
+    border-radius:50%;
+    border:3px solid yellow;
+    margin:15px auto;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:35px;
+    box-shadow:0 0 20px yellow;
+}
+
+/* TABLE */
+table {
+    width:95%;
+    margin:20px auto;
+    border-collapse:collapse;
+}
+
+th {
+    border-bottom:2px solid #444;
+    padding:10px;
+}
+
+td {
+    border-bottom:1px solid #333;
+    padding:10px;
+    text-align:center;
+}
+
+.win { color:#00ff88; }
+.loss { color:#ff4444; }
+
+</style>
+</head>
+
+<body>
+
+<div class="topbar">ALGO: NORMAL MODE ACTIVE</div>
+
+<div class="period">PERIOD: <span id="period">--</span></div>
+
+<div id="prediction" class="result">--</div>
+
+<div id="circle" class="circle">?</div>
+
+<table>
+<tr>
+<th>PERIOD</th>
+<th>PRED</th>
+<th>NUM</th>
+<th>STATUS</th>
+</tr>
+<tbody id="history"></tbody>
+</table>
+
+<script>
+
+let lastPred = "";
+let lastIssue = "";
+let history = [];
+
+async function load() {
+
+    let res = await fetch("https://draw.ar-lottery01.com/WinGo/WinGo_30S/GetHistoryIssuePage.json?pageNo=1&pageSize=30");
+    let data = await res.json();
+
+    let list = data.data.list;
+
+    let latest = list[0];
+    let issue = latest.issueNumber;
+    let num = parseInt(latest.number);
+
+    let nextPeriod = (parseInt(issue) + 1).toString();
+    document.getElementById("period").innerText = nextPeriod;
+
+    let actual = num >= 5 ? "BIG" : "SMALL";
+
+    // 🔥 OPPOSITE NUMBER (REAL)
+    let oppNum = (num + 5) % 10;
+    document.getElementById("circle").innerText = oppNum;
+
+    // =========================
+    // 🔥 ADVANCED TREND ANALYSIS
+    // =========================
+
+    let scoreBig = 0;
+    let scoreSmall = 0;
+
+    // LONG TREND (20)
+    list.slice(0,20).forEach(item=>{
+        let n = parseInt(item.number);
+        if(n >= 5) scoreBig += 1;
+        else scoreSmall += 1;
+    });
+
+    // SHORT TREND (5) weight ज्यादा
+    list.slice(0,5).forEach(item=>{
+        let n = parseInt(item.number);
+        if(n >= 5) scoreBig += 2;
+        else scoreSmall += 2;
+    });
+
+    // STREAK CHECK
+    let streak = 1;
+    let firstType = (parseInt(list[0].number) >=5) ? "BIG":"SMALL";
+
+    for(let i=1;i<list.length;i++){
+        let t = (parseInt(list[i].number) >=5) ? "BIG":"SMALL";
+        if(t === firstType) streak++;
+        else break;
+    }
+
+    let nextPred;
+
+    if(streak >= 3){
+        // reversal
+        nextPred = (firstType === "BIG") ? "SMALL" : "BIG";
+    }
+    else{
+        if(scoreBig > scoreSmall){
+            nextPred = "BIG";
+        } 
+        else if(scoreSmall > scoreBig){
+            nextPred = "SMALL";
+        } 
+        else{
+            nextPred = (actual === "BIG") ? "SMALL" : "BIG";
+        }
+    }
+
+    // =========================
+    // RESULT CHECK
+    // =========================
+
+    if(issue !== lastIssue){
+
+        if(lastPred !== ""){
+            let status = (lastPred === actual) ? "WIN" : "LOSS";
+
+            history.unshift({
+                period: issue,
+                pred: lastPred,
+                num: num,
+                status: status
+            });
+
+            updateHistory();
+        }
+
+        document.getElementById("prediction").innerText = nextPred;
+        document.getElementById("prediction").className =
+            "result " + (nextPred === "BIG" ? "big" : "small");
+
+        lastPred = nextPred;
+        lastIssue = issue;
+    }
+}
+
+function updateHistory(){
+    let html = "";
+
+    history.slice(0,15).forEach(h=>{
+        html += `
+        <tr>
+        <td>${h.period}</td>
+        <td>${h.pred}</td>
+        <td>${h.num}</td>
+        <td class="${h.status.toLowerCase()}">${h.status}</td>
+        </tr>
+        `;
+    });
+
+    document.getElementById("history").innerHTML = html;
+}
+
+// AUTO REFRESH
+setInterval(load, 2000);
+load();
+
+</script>
+
+</body>
+</html>
